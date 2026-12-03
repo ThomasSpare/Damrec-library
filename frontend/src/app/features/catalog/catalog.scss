@@ -1,5 +1,27 @@
 .hero {
+  position: relative; // anchor for the ::before glow
+  isolation: isolate; // keeps the z-index: -1 glow behind the text but above the page background
   padding: 48px 0 32px;
+
+  // Soft dark "pool" behind the text so it stays readable over the animated background.
+  // A radial gradient that fades to transparent, so there's no visible edge.
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 8px -48px -8px -64px;
+    max-width: 760px;
+    background: radial-gradient(
+      ellipse at 30% 50%,
+      rgba(5, 6, 8, 0.85) 0%,
+      rgba(5, 6, 8, 0.6) 45%,
+      transparent 75%
+    );
+    filter: blur(12px);
+    pointer-events: none;
+  }
+
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.8);
 
   h1 {
     margin: 0;
@@ -17,7 +39,7 @@
   align-items: center;
   margin-bottom: 28px;
 
-  input {
+  input[type='search'] {
     flex: 0 1 280px;
     padding: 10px 14px;
     background: var(--surface);
@@ -29,26 +51,54 @@
   }
 }
 
+.bpm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  input[type='range'] { width: 100px; accent-color: var(--accent); }
+}
+
+.bpm-label {
+  min-width: 92px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.chip {
-  padding: 6px 14px;
-  border-radius: 99px;
-  border: 1px solid var(--border);
-  background: transparent;
+.clear {
+  border: none;
+  background: none;
   color: var(--muted);
   font: inherit;
   font-size: 13px;
+  text-decoration: underline;
   cursor: pointer;
-
-  &:hover { color: var(--text); border-color: var(--border-strong); }
-  &.active { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  &:hover { color: var(--text); }
 }
+
+.count { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
 
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 20px;
+  transition: opacity 0.2s;
+
+  &.stale { opacity: 0.5; }
 }
 
 .empty { color: var(--muted); }
+
+.retry {
+  margin-left: 8px;
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}

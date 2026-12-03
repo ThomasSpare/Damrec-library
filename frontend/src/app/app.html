@@ -1,6 +1,12 @@
+<!-- Animated WebGL background, fixed behind everything -->
+<app-liquid-background />
+
 <header class="topbar">
   <a routerLink="/" class="logo">DAMREC <span>library</span></a>
   <nav>
+    @if (admin.isLoggedIn()) {
+      <a routerLink="/admin">Admin</a>
+    }
     <a href="https://damrec.se">damrec.se</a>
   </nav>
 </header>

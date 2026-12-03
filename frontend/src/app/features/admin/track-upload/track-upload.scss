@@ -1,0 +1,70 @@
+.back {
+  display: inline-block;
+  margin-bottom: 16px;
+  color: var(--muted);
+  text-decoration: none;
+  &:hover { color: var(--text); }
+}
+
+form { max-width: 760px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+
+  .wide { grid-column: 1 / -1; }
+}
+
+.suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -8px; }
+
+.suggestion {
+  padding: 3px 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  &:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
+}
+
+.files { display: flex; flex-direction: column; gap: 12px; }
+
+.file-row {
+  display: grid;
+  grid-template-columns: 120px 1fr auto;
+  align-items: center;
+  gap: 12px;
+
+  .error { grid-column: 2 / -1; }
+}
+
+.file-label { font-size: 14px; }
+
+input[type='file'] { color: var(--muted); font-size: 13px; }
+
+.stem-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
+
+.submit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.progress {
+  width: 100%;
+  height: 6px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+
+  .fill { height: 100%; background: var(--accent); transition: width 0.2s; }
+}

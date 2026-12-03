@@ -4,6 +4,7 @@
   align-items: center;
   padding: 20px 24px;
   border-bottom: 1px solid var(--border);
+  background: rgba(11, 11, 13, 0.55);
 }
 
 .logo {
@@ -14,6 +15,7 @@
   span { font-weight: 300; letter-spacing: 0.05em; color: var(--muted); }
 }
 
+nav { display: flex; gap: 20px; }
 nav a { color: var(--muted); text-decoration: none; font-size: 14px; &:hover { color: var(--text); } }
 
 main {

@@ -7,36 +7,64 @@
   <input
     type="search"
     placeholder="Search tracks…"
-    [value]="search()"
-    (input)="search.set($any($event.target).value)"
+    aria-label="Search tracks"
+    [value]="searchDraft()"
+    (input)="onSearch($any($event.target).value)"
   />
-<output>bpm</output>
-<output>{{ bpmRange()[0] }}</output>
-<input type="range" min="0" max="200" step="1" [value]="bpmRange()[0]" (input)="bpmRange.set([$any($event.target).value, bpmRange()[1]])" />
+
+  <div class="bpm">
+    <span class="bpm-label">BPM {{ bpmLow() }}–{{ bpmHigh() }}</span>
+    <input
+      type="range"
+      aria-label="Minimum BPM"
+      [min]="limits.min"
+      [max]="limits.max"
+      [value]="bpmMinDraft()"
+      (input)="onBpm('min', +$any($event.target).value)"
+    />
+    <input
+      type="range"
+      aria-label="Maximum BPM"
+      [min]="limits.min"
+      [max]="limits.max"
+      [value]="bpmMaxDraft()"
+      (input)="onBpm('max', +$any($event.target).value)"
+    />
+  </div>
+
   <div class="chips">
-    @for (mood of moods(); track mood) {
-      <button
-        type="button"
-        class="chip"
-        [class.active]="selectedMood() === mood"
-        (click)="toggleMood(mood)"
-      >
-        {{ mood }}
-      </button>
+    @for (m of moods(); track m) {
+      <app-mood-chip [label]="m" clickable [active]="mood() === m" (toggled)="toggleMood($event)" />
     }
   </div>
+
+  @if (hasFilters()) {
+    <button type="button" class="clear" (click)="clearFilters()">Clear filters</button>
+  }
 </div>
 
-@if (filtered().length) {
-  <div class="grid">
-    @for (track of filtered(); track track.id) {
+@if (results.error()) {
+  <p class="empty">
+    Could not load tracks. Is the backend running?
+    <button type="button" class="retry" (click)="reload()">Try again</button>
+  </p>
+} @else if (tracks().length) {
+  <p class="count">{{ tracks().length }} {{ tracks().length === 1 ? 'track' : 'tracks' }}</p>
+  <!-- Dimmed while new results load; the old ones stay visible meanwhile -->
+  <div class="grid" [class.stale]="results.isLoading()">
+    @for (track of tracks(); track track.id) {
       <app-track-card
         [track]="track"
         [playing]="player.isActive(track)"
-        (play)="player.play($event)" 
+        (play)="player.play($event)"
       />
     }
   </div>
+} @else if (results.isLoading()) {
+  <p class="empty">Loading tracks…</p>
 } @else {
-  <p class="empty">No tracks match your filters.</p>
+  <p class="empty">
+    No tracks match your filters.
+    <button type="button" class="retry" (click)="clearFilters()">Clear filters</button>
+  </p>
 }

@@ -1,19 +1,19 @@
 export type VersionLabel = 'Full' | '60s' | '30s' | '15s' | 'Loop';
 
 export interface TrackVersion {
-  id: string;
+  id: number;
   label: VersionLabel;
   durationSec: number;
   previewUrl: string; // low-quality public preview — never the purchasable master
 }
 
 export interface Stem {
-  id: string;
+  id: number;
   name: string; // e.g. "Drums", "Pads", "Textures"
 }
 
 export interface Track {
-  id: string;
+  id: number;
   slug: string;
   title: string;
   bpm: number;

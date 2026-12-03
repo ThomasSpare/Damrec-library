@@ -1,6 +1,10 @@
 <a routerLink="/" class="back">← Library</a>
 
-@if (track(); as t) {
+@if (trackResource.isLoading()) {
+  <p class="missing">Loading…</p>
+} @else if (trackResource.error()) {
+  <p class="missing">Track not found.</p>
+} @else if (trackResource.value(); as t) {
   <header class="head">
     <div class="cover" [style.background]="t.cover"></div>
     <div>
@@ -53,6 +57,4 @@
       <button type="button" class="cta" disabled>Add to cart (soon)</button>
     </aside>
   </div>
-} @else {
-  <p class="missing">Track not found.</p>
 }

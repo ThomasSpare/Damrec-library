@@ -1,11 +1,15 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
+import { AdminAuth } from './core/admin/admin-auth';
+import { LiquidBackground } from './shared/components/liquid-background/liquid-background';
 import { PlayerBar } from './shared/components/player-bar/player-bar';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, PlayerBar],
+  imports: [RouterOutlet, RouterLink, PlayerBar, LiquidBackground],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
-export class App {}
+export class App {
+  protected readonly admin = inject(AdminAuth);
+}

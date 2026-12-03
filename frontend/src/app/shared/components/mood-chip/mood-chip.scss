@@ -1,0 +1,37 @@
+// Styles here are scoped to this component — they can't leak out,
+// and outside styles (like the old .chip in catalog.scss) can't leak in.
+
+// :host = the <app-mood-chip> element itself (inline by default, like a <span>)
+:host { display: inline-flex; }
+
+.chip {
+  display: inline-block;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  color: wheat;
+
+  // Display-only: small uppercase tag
+  padding: 2px 8px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.clickable {
+  padding: 6px 14px;
+  background: rgb(60, 123, 91);
+  font: inherit;
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+
+  &:hover { color: var(--text); border-color: var(--border-strong); }
+
+  &.active {
+    color: var(--bg);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+}
+

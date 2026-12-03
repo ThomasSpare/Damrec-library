@@ -17,7 +17,7 @@
     </p>
     <ul class="moods">
       @for (mood of track().moods; track mood) {
-        <li>{{ mood }}</li>
+        <li><app-mood-chip [label]="mood" /></li>
       }
     </ul>
   </div>

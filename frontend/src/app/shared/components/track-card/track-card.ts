@@ -2,6 +2,7 @@ import { Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Track } from '../../../core/models/track.model';
 import { DurationPipe } from '../../pipes/duration.pipe';
+import { MoodChip } from '../mood-chip/mood-chip';
 
 /**
  * "Dumb"/presentational component: data in via inputs, events out via outputs.
@@ -10,7 +11,7 @@ import { DurationPipe } from '../../pipes/duration.pipe';
  */
 @Component({
   selector: 'app-track-card',
-  imports: [RouterLink, DurationPipe],
+  imports: [RouterLink, DurationPipe, MoodChip],
   templateUrl: './track-card.html',
   styleUrl: './track-card.scss',
 })

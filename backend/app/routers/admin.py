@@ -1,0 +1,119 @@
+"""Admin API: upload and delete tracks. Every route requires the X-Admin-Token header."""
+import random
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..auth import require_admin
+from ..db import get_db
+from ..models import Mood, Stem, Track, TrackVersion
+from ..schemas import TrackOut
+from ..storage import (
+    AUDIO_TYPES, IMAGE_TYPES, PRIVATE_DIR, PUBLIC_DIR,
+    audio_duration, delete_track_files, make_preview, public_url, save_upload, slugify,
+)
+
+router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
+
+# Form field name → version label, in display order.
+VERSION_FIELDS = {"full": "Full", "v60": "60s", "v30": "30s", "v15": "15s", "loop": "Loop"}
+
+
+@router.get("/ping")
+def ping():
+    """Lets the frontend check whether a token is valid."""
+    return {"ok": True}
+
+
+@router.post("/tracks", response_model=TrackOut, status_code=201)
+def create_track(
+    title: str = Form(min_length=1, max_length=200),
+    bpm: int = Form(ge=20, le=300),
+    key: str = Form(min_length=1, max_length=20),
+    moods: str = Form("", description="Comma-separated, e.g. 'Dark, Ambient'"),
+    description: str = Form("", max_length=2000),
+    price_sek: int = Form(alias="priceSek", ge=0),
+    stems_price_sek: int = Form(0, alias="stemsPriceSek", ge=0),
+    full: UploadFile = File(),
+    v60: UploadFile | None = File(None),
+    v30: UploadFile | None = File(None),
+    v15: UploadFile | None = File(None),
+    loop: UploadFile | None = File(None),
+    stems: list[UploadFile] | None = File(None),
+    cover: UploadFile | None = File(None),
+    db: Session = Depends(get_db),
+):
+    slug = _unique_slug(db, slugify(title))
+    uploads = {"full": full, "v60": v60, "v30": v30, "v15": v15, "loop": loop}
+    try:
+        versions = []
+        for position, (field, label) in enumerate(VERSION_FIELDS.items()):
+            upload = uploads[field]
+            if upload is None:
+                continue
+            master = save_upload(upload, PRIVATE_DIR / slug / "versions", label, AUDIO_TYPES)
+            versions.append(TrackVersion(
+                position=position, label=label, duration_sec=audio_duration(master),
+                preview_url=make_preview(master, slug, label), file_path=str(master),
+            ))
+
+        stem_rows = []
+        for position, upload in enumerate(stems or []):
+            name = Path(upload.filename or f"stem-{position + 1}").stem[:60]
+            master = save_upload(upload, PRIVATE_DIR / slug / "stems", name, AUDIO_TYPES)
+            stem_rows.append(Stem(position=position, name=name, file_path=str(master)))
+
+        if cover is not None:
+            image = save_upload(cover, PUBLIC_DIR / "covers", slug, IMAGE_TYPES)
+            cover_css = f"center / cover no-repeat url('{public_url(image)}')"
+        else:
+            cover_css = _random_gradient()
+
+        track = Track(
+            slug=slug, title=title.strip(), bpm=bpm, key=key.strip(), description=description.strip(),
+            cover=cover_css, price_sek=price_sek, stems_price_sek=stems_price_sek,
+            moods=_get_or_create_moods(db, moods), versions=versions, stems=stem_rows,
+        )
+        db.add(track)
+        db.commit()
+    except Exception:
+        # Don't leave half-saved files or rows behind.
+        db.rollback()
+        delete_track_files(slug)
+        raise
+    db.refresh(track)
+    return track
+
+
+@router.delete("/tracks/{track_id}", status_code=204)
+def delete_track(track_id: int, db: Session = Depends(get_db)):
+    track = db.get(Track, track_id)
+    if track is None:
+        raise HTTPException(404, "Track not found")
+    slug = track.slug
+    db.delete(track)
+    db.commit()
+    delete_track_files(slug)
+    return Response(status_code=204)
+
+
+def _unique_slug(db: Session, base: str) -> str:
+    slug, n = base, 2
+    while db.scalar(select(Track.id).where(Track.slug == slug)) is not None:
+        slug, n = f"{base}-{n}", n + 1
+    return slug
+
+
+def _get_or_create_moods(db: Session, raw: str) -> list[Mood]:
+    names = list(dict.fromkeys(m.strip().title() for m in raw.split(",") if m.strip()))
+    existing = {m.name: m for m in db.scalars(select(Mood).where(Mood.name.in_(names)))}
+    return [existing.get(name) or Mood(name=name[:40]) for name in names]
+
+
+def _random_gradient() -> str:
+    """A dark placeholder cover until you upload artwork."""
+    hue = random.randint(0, 359)
+    return (f"linear-gradient(135deg, hsl({hue} 30% 10%) 0%, "
+            f"hsl({(hue + 40) % 360} 35% 22%) 55%, hsl({hue} 20% 4%) 100%)")

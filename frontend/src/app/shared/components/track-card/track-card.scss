@@ -52,14 +52,5 @@
   margin: 0;
   padding: 0;
   list-style: none;
-
-  li {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-    border: 1px solid var(--border);
-    border-radius: 99px;
-    padding: 2px 8px;
-  }
+  // chip look now lives in MoodChip
 }

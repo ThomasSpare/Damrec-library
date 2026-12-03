@@ -13,5 +13,10 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/track-detail/track-detail').then((m) => m.TrackDetail),
   },
+  {
+    // Everything under /admin is in its own lazy-loaded bundle: visitors never download it.
+    path: 'admin',
+    loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
+  },
   { path: '**', redirectTo: '' },
 ];

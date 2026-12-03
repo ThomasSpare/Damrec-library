@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PlayerService } from '../../core/services/player.service';
 import { TrackService } from '../../core/services/track.service';
@@ -16,9 +16,14 @@ import { DurationPipe } from '../../shared/pipes/duration.pipe';
   styleUrl: './track-detail.scss',
 })
 export class TrackDetail {
-  private readonly trackService = inject(TrackService);
   protected readonly player = inject(PlayerService);
 
   readonly slug = input.required<string>();
-  protected readonly track = computed(() => this.trackService.bySlug(this.slug()));
+
+  /**
+   * Passes the slug() signal itself (not its value), so when the slug changes
+   * (navigating from one track page to another) the request re-runs automatically.
+   * React equivalent: useQuery({ queryKey: ['track', slug], ... }).
+   */
+  protected readonly trackResource = inject(TrackService).get(this.slug);
 }

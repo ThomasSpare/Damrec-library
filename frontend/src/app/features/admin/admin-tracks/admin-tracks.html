@@ -1,0 +1,41 @@
+<div class="head">
+  <h1>Your tracks</h1>
+  <div class="actions">
+    <a class="btn primary" routerLink="new">+ Upload track</a>
+    <button class="btn" type="button" (click)="logout()">Log out</button>
+  </div>
+</div>
+
+@if (results.isLoading() && !results.value().length) {
+  <p class="hint">Loading…</p>
+} @else if (results.error()) {
+  <p class="error">Could not load tracks.</p>
+} @else {
+  <ul class="panel list">
+    @for (track of results.value(); track track.id) {
+      <li>
+        <div class="cover" [style.background]="track.cover"></div>
+        <div class="info">
+          <a [routerLink]="['/tracks', track.slug]">{{ track.title }}</a>
+          <span class="hint">
+            {{ track.bpm }} BPM · {{ track.key }} ·
+            @for (v of track.versions; track v.id) {
+              {{ v.label }} ({{ v.durationSec | duration }}){{ $last ? '' : ', ' }}
+            }
+            · {{ track.stems.length }} stems
+          </span>
+        </div>
+        <button
+          class="btn danger"
+          type="button"
+          [disabled]="deletingId() === track.id"
+          (click)="delete(track)"
+        >
+          {{ deletingId() === track.id ? 'Deleting…' : 'Delete' }}
+        </button>
+      </li>
+    } @empty {
+      <li class="hint">No tracks yet. Upload your first one!</li>
+    }
+  </ul>
+}

@@ -1,0 +1,122 @@
+<a routerLink="/admin" class="back">← Your tracks</a>
+<h1>Upload track</h1>
+
+<!-- [formGroup] connects the <form> to the FormGroup in the component -->
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <h2>Details</h2>
+  <div class="panel grid">
+    <label class="field wide">
+      <span>Title *</span>
+      <input formControlName="title" />
+      @if (form.controls.title.touched && form.controls.title.hasError('required')) {
+        <p class="error">A title is required.</p>
+      }
+    </label>
+
+    <label class="field">
+      <span>BPM *</span>
+      <input type="number" formControlName="bpm" />
+      @if (form.controls.bpm.touched && form.controls.bpm.invalid) {
+        <p class="error">Between 20 and 300.</p>
+      }
+    </label>
+
+    <label class="field">
+      <span>Key *</span>
+      <select formControlName="key">
+        @for (k of keys; track k) {
+          <option [value]="k">{{ k }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="field wide">
+      <span>Moods (comma-separated)</span>
+      <input formControlName="moods" placeholder="Dark, Ambient, Cinematic" />
+    </label>
+    @if (existingMoods().length) {
+      <div class="suggestions wide">
+        @for (m of existingMoods(); track m) {
+          <button type="button" class="suggestion" (click)="addMood(m)" [disabled]="form.disabled">
+            + {{ m }}
+          </button>
+        }
+      </div>
+    }
+
+    <label class="field wide">
+      <span>Description</span>
+      <textarea formControlName="description" rows="3"></textarea>
+    </label>
+
+    <label class="field">
+      <span>Price, all versions (SEK) *</span>
+      <input type="number" formControlName="priceSek" />
+    </label>
+
+    <label class="field">
+      <span>Price, stems (SEK) *</span>
+      <input type="number" formControlName="stemsPriceSek" />
+    </label>
+  </div>
+
+  <h2>Versions</h2>
+  <div class="panel files">
+    <p class="hint">WAV, AIFF, FLAC or MP3. The full length is required; the others are optional.</p>
+    @for (slot of versionSlots; track slot.field) {
+      <div class="file-row">
+        <span class="file-label">{{ slot.label }}{{ slot.required ? ' *' : '' }}</span>
+        <input type="file" accept="audio/*" [disabled]="form.disabled" (change)="onFiles(slot.field, $event)" />
+        @if (files[slot.field].value; as file) {
+          <span class="hint">{{ file.size | fileSize }}</span>
+        }
+        @if (files[slot.field].touched && files[slot.field].hasError('required')) {
+          <p class="error">Required.</p>
+        }
+        @if (files[slot.field].hasError('fileType')) {
+          <p class="error">Not an audio file.</p>
+        }
+      </div>
+    }
+  </div>
+
+  <h2>Stems</h2>
+  <div class="panel files">
+    <p class="hint">Select all stem files at once. Each file's name becomes the stem name, e.g. "Drums.wav" → Drums.</p>
+    <input type="file" accept="audio/*" multiple [disabled]="form.disabled" (change)="onFiles('stems', $event)" />
+    @if (files.stems.value.length) {
+      <ul class="stem-list">
+        @for (stem of files.stems.value; track stem.name) {
+          <li>{{ stem.name }} <span class="hint">{{ stem.size | fileSize }}</span></li>
+        }
+      </ul>
+    }
+    @if (files.stems.hasError('fileType')) {
+      <p class="error">Not audio: {{ files.stems.getError('fileType').files.join(', ') }}</p>
+    }
+  </div>
+
+  <h2>Cover image</h2>
+  <div class="panel files">
+    <p class="hint">Optional. Without one, the track gets a dark gradient.</p>
+    <input type="file" accept="image/*" [disabled]="form.disabled" (change)="onFiles('cover', $event)" />
+    @if (files.cover.hasError('fileType')) {
+      <p class="error">Use JPG, PNG or WebP.</p>
+    }
+  </div>
+
+  <div class="submit">
+    @if (serverError()) {
+      <p class="error">{{ serverError() }}</p>
+    }
+    @if (progress() !== null) {
+      <div class="progress" role="progressbar" [attr.aria-valuenow]="progress()! * 100">
+        <div class="fill" [style.width.%]="progress()! * 100"></div>
+      </div>
+      <p class="hint">
+        {{ progress()! < 1 ? 'Uploading… ' + (progress()! * 100).toFixed(0) + '%' : 'Processing on the server…' }}
+      </p>
+    }
+    <button class="btn primary" type="submit" [disabled]="progress() !== null">Upload track</button>
+  </div>
+</form>
