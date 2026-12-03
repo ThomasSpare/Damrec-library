@@ -1,0 +1,21 @@
+:root {
+  --bg: #0b0b0d;
+  --surface: #141418;
+  --border: #23232a;
+  --border-strong: #3a3a44;
+  --text: #e8e6e3c0;
+  --muted: #8a8893;
+  --accent: #b89cffe2;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: subpixel-antialiased;
+}

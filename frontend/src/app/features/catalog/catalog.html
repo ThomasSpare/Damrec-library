@@ -1,0 +1,42 @@
+<section class="hero">
+  <h1>Library</h1>
+  <p>Dark, ambient electronic music for film, games and media. Every track in multiple lengths, with stems.</p>
+</section>
+
+<div class="filters">
+  <input
+    type="search"
+    placeholder="Search tracks…"
+    [value]="search()"
+    (input)="search.set($any($event.target).value)"
+  />
+<output>bpm</output>
+<output>{{ bpmRange()[0] }}</output>
+<input type="range" min="0" max="200" step="1" [value]="bpmRange()[0]" (input)="bpmRange.set([$any($event.target).value, bpmRange()[1]])" />
+  <div class="chips">
+    @for (mood of moods(); track mood) {
+      <button
+        type="button"
+        class="chip"
+        [class.active]="selectedMood() === mood"
+        (click)="toggleMood(mood)"
+      >
+        {{ mood }}
+      </button>
+    }
+  </div>
+</div>
+
+@if (filtered().length) {
+  <div class="grid">
+    @for (track of filtered(); track track.id) {
+      <app-track-card
+        [track]="track"
+        [playing]="player.isActive(track)"
+        (play)="player.play($event)" 
+      />
+    }
+  </div>
+} @else {
+  <p class="empty">No tracks match your filters.</p>
+}

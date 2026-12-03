@@ -1,0 +1,24 @@
+<article class="card" [class.playing]="playing()">
+  <div class="cover" [style.background]="track().cover">
+    <button
+      class="play"
+      type="button"
+      (click)="play.emit(track())"
+      [attr.aria-label]="(playing() ? 'Pause ' : 'Play ') + track().title"
+    >
+      {{ playing() ? '❚❚' : '▶' }}
+    </button>
+  </div>
+
+  <div class="body">
+    <a class="title" [routerLink]="['/tracks', track().slug]">{{ track().title }}</a>
+    <p class="meta">
+      {{ track().bpm }} BPM · {{ track().key }} · {{ track().versions[0].durationSec | duration }}
+    </p>
+    <ul class="moods">
+      @for (mood of track().moods; track mood) {
+        <li>{{ mood }}</li>
+      }
+    </ul>
+  </div>
+</article>

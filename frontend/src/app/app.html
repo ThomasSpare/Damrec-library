@@ -1,0 +1,13 @@
+<header class="topbar">
+  <a routerLink="/" class="logo">DAMREC <span>library</span></a>
+  <nav>
+    <a href="https://damrec.se">damrec.se</a>
+  </nav>
+</header>
+
+<main>
+  <router-outlet />
+</main>
+
+<!-- Lives outside <router-outlet>, so it survives navigation -->
+<app-player-bar />

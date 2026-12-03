@@ -1,0 +1,58 @@
+<a routerLink="/" class="back">← Library</a>
+
+@if (track(); as t) {
+  <header class="head">
+    <div class="cover" [style.background]="t.cover"></div>
+    <div>
+      <h1>{{ t.title }}</h1>
+      <p class="meta">{{ t.bpm }} BPM · {{ t.key }} · {{ t.moods.join(' · ') }}</p>
+      <p class="desc">{{ t.description }}</p>
+    </div>
+  </header>
+
+  <div class="columns">
+    <section>
+      <h2>Versions</h2>
+      <ul class="list">
+        @for (v of t.versions; track v.id) {
+          <li [class.active]="player.isActive(t, v)">
+            <button type="button" class="play" (click)="player.play(t, v)">
+              {{ player.isActive(t, v) ? '❚❚' : '▶' }}
+            </button>
+            <span class="name">{{ v.label }}</span>
+            <span class="dur">{{ v.durationSec | duration }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section>
+      <h2>Stems</h2>
+      <ul class="list">
+        @for (s of t.stems; track s.id) {
+          <li>
+            <span class="lock">🔒</span>
+            <span class="name">{{ s.name }}</span>
+            <span class="dur">WAV</span>
+          </li>
+        }
+      </ul>
+      <p class="hint">Stems are delivered as 24-bit WAV after purchase.</p>
+    </section>
+
+    <aside class="buy">
+      <div class="price-row">
+        <span>All versions</span>
+        <strong>{{ t.priceSek }} kr</strong>
+      </div>
+      <div class="price-row">
+        <span>+ Stems ({{ t.stems.length }})</span>
+        <strong>{{ t.stemsPriceSek }} kr</strong>
+      </div>
+      <!-- Cart comes in Phase 5 -->
+      <button type="button" class="cta" disabled>Add to cart (soon)</button>
+    </aside>
+  </div>
+} @else {
+  <p class="missing">Track not found.</p>
+}
