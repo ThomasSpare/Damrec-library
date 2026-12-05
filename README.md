@@ -7,7 +7,7 @@ This is also a project for learning Angular, coming from React.
 ## Stack
 - **frontend/**: Angular 22 (standalone components, signals, new control flow, lazy routes)
 - **backend/**: Python FastAPI + SQLAlchemy (SQLite locally, PostgreSQL on Railway)
-- Hosting: Railway · Audio storage: Cloudflare R2 · Payments: Stripe
+- Hosting: Railway (EU West) · Audio storage: Hetzner Object Storage (Helsinki) · Payments: Stripe · Email: SendGrid
 
 ## Run locally (two terminals)
 ```bash
@@ -28,6 +28,28 @@ Go to http://localhost:4200/admin and log in with your `ADMIN_TOKEN`.
 - Uploaded masters are stored in `backend/media/private/`, which is never served.
 - Previews go in `backend/media/public/`. Install ffmpeg (`brew install ffmpeg`) to get 128 kbps MP3 previews; without it the preview is a copy of the master (fine locally, not in production).
 
+## File storage
+Locally, files live in `backend/media/`. In production they live in a **private Hetzner Object Storage bucket (Helsinki)**:
+previews and covers are served through short-lived redirects, purchased files through 5-minute presigned links.
+
+| Variable | Example |
+|---|---|
+| `S3_BUCKET` | `damrec-library` |
+| `S3_ENDPOINT` | `https://hel1.your-objectstorage.com` |
+| `S3_REGION` | `hel1` |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | from Hetzner Console → Object Storage → Manage credentials |
+
+Copy existing local files to the bucket (and build any missing zips): `.venv/bin/python -m app.sync_media` with the `S3_*` variables set.
+
+## Deploying to Railway (EU)
+The repo root `Dockerfile` builds Angular and runs FastAPI (with ffmpeg); FastAPI serves the site and the API on one domain.
+1. New Railway project → **Deploy from GitHub repo** (this repo). `railway.json` makes it use the Dockerfile.
+2. Add **PostgreSQL** to the project.
+3. In **both** services: Settings → Region → **EU West (Amsterdam)**.
+4. App service variables: `DATABASE_URL=${{Postgres.DATABASE_URL}}`, the `S3_*` variables, `ADMIN_TOKEN`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `DOWNLOAD_SECRET`, `FRONTEND_URL=https://library.damrec.se`, `SENDGRID_API_KEY`, `EMAIL_REPLY_TO`, `SALE_NOTIFY_EMAIL`.
+5. Settings → Networking → **Custom domain** `library.damrec.se`, then add the CNAME record Railway shows at your DNS provider.
+6. Stripe → Developers → Webhooks → add `https://library.damrec.se/api/stripe/webhook` (event `checkout.session.completed`) and put its `whsec_…` in `STRIPE_WEBHOOK_SECRET`.
+
 ## Database migrations
 The schema is managed with Alembic and migrations run automatically when the backend starts.
 After changing a model in `backend/app/models.py`:
@@ -46,7 +68,6 @@ cd backend
 - [ ] Lawyer review of the licence terms
 - [ ] Written confirmation from STIM that the library works are outside your membership (or withdrawn), before claiming "royalty-free"
 - [ ] Turn on Stripe Tax (EU VAT on digital sales)
-- [ ] Email buyers their order link
 
 ## Payments (Stripe test mode)
 1. Create a free account at https://dashboard.stripe.com and stay in **test mode**.
@@ -67,8 +88,12 @@ To test them too: `brew install stripe/stripe-cli/stripe`, `stripe login`, then
 | `ADMIN_TOKEN` | Password for /admin |
 | `STRIPE_SECRET_KEY` | Stripe API key (`sk_test_…` / `sk_live_…`) |
 | `STRIPE_WEBHOOK_SECRET` | Verifies that webhook calls come from Stripe |
-| `DOWNLOAD_SECRET` | Signs download links (random per restart if unset) |
-| `FRONTEND_URL` | Where Stripe returns buyers (default `http://localhost:4200`) |
+| `DOWNLOAD_SECRET` | Signs download links (random per restart if unset: set it in production) |
+| `FRONTEND_URL` | Where Stripe returns buyers and email links point (default `http://localhost:4200`) |
+| `SENDGRID_API_KEY` | SendGrid key with only the "Mail Send" permission. Unset: emails are printed in the backend log |
+| `EMAIL_FROM` | Sender, default `DAMREC Library <library@damrec.se>` (domain must be authenticated in SendGrid) |
+| `EMAIL_REPLY_TO` | Optional: where buyers' replies go |
+| `SALE_NOTIFY_EMAIL` | Optional: you get an email for every sale |
 | `DATABASE_URL` | Postgres in production (SQLite locally if unset) |
 
 ## Progress
@@ -79,6 +104,10 @@ To test them too: `brew install stripe/stripe-cli/stripe`, `stripe login`, then
 - [x] Phase 4: Secure downloads (signed, expiring links; zip per track)
 - [x] Phase 5: Admin upload forms (Reactive Forms, guard, interceptor, upload progress)
 - [x] Licensing: Standard/Extended tiers, consent at checkout, licence certificates
+- [x] Emails: order confirmation, "lost your link" page, sale notifications (SendGrid)
+- [x] Object storage (Hetzner, Helsinki) + Docker/Railway setup
+- [ ] First deploy to Railway (EU)
+- [ ] Admin: edit tracks, list sales
 - [ ] Phase 6: SSR, SEO, polish
 
 The files in `frontend/public/previews/` are generated placeholder drones, not real tracks.

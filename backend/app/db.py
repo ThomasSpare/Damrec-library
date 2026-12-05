@@ -8,8 +8,9 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./damrec.db")
 
 # Railway gives "postgresql://..."; SQLAlchemy needs to be told to use the psycopg 3 driver.
-if DATABASE_URL.startswith("postgresql://"):
-    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
+for prefix in ("postgresql://", "postgres://"):
+    if DATABASE_URL.startswith(prefix):
+        DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len(prefix):]
 
 engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(bind=engine, autoflush=False)

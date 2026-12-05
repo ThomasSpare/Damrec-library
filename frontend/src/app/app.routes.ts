@@ -24,6 +24,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/licence/licence-page').then((m) => m.LicencePage),
   },
   {
+    path: 'orders/find',
+    title: 'Find your downloads · DAMREC',
+    loadComponent: () =>
+      import('./features/order/find-orders/find-orders').then((m) => m.FindOrders),
+  },
+  {
     path: 'order/:token/licence/:code',
     title: 'Licence certificate · DAMREC',
     loadComponent: () =>

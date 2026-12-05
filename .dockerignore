@@ -1,0 +1,10 @@
+**/node_modules
+**/.angular
+**/dist
+**/.venv
+**/__pycache__
+backend/media
+backend/backups
+backend/*.db
+**/.env
+.git

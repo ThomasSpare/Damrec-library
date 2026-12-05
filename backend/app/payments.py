@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 
 import stripe
 from fastapi import HTTPException
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from .models import Order
@@ -48,24 +49,37 @@ def create_checkout_session(order: Order) -> stripe.checkout.Session:
     })
 
 
-def mark_paid(db: Session, order: Order, session) -> None:
-    """Idempotent: Stripe may notify more than once, and the order page may check too."""
+def mark_paid(db: Session, order: Order, session) -> bool:
+    """Mark the order paid. Returns True only for the one call that actually changed it.
+
+    Stripe may notify more than once, and the order page checks too — possibly at the same
+    moment. A conditional UPDATE (… WHERE status = 'pending') is atomic in the database, so
+    exactly one caller "wins" and sends the confirmation email.
+    """
     if order.status == "paid" or session.payment_status != "paid":
-        return
-    order.status = "paid"
-    order.paid_at = datetime.now(timezone.utc)
+        return False
     details = getattr(session, "customer_details", None)
-    order.email = getattr(details, "email", None)
-    order.customer_name = getattr(details, "name", None)
+    result = db.execute(
+        update(Order)
+        .where(Order.id == order.id, Order.status == "pending")
+        .values(
+            status="paid",
+            paid_at=datetime.now(timezone.utc),
+            email=getattr(details, "email", None),
+            customer_name=getattr(details, "name", None),
+        )
+    )
     db.commit()
+    db.refresh(order)
+    return result.rowcount == 1
 
 
-def refresh_from_stripe(db: Session, order: Order) -> None:
+def refresh_from_stripe(db: Session, order: Order) -> bool:
     """Fallback if the webhook hasn't arrived (e.g. no `stripe listen` running locally)."""
     if order.status == "paid" or not order.stripe_session_id or not os.getenv("STRIPE_SECRET_KEY"):
-        return
+        return False
     try:
         session = client().v1.checkout.sessions.retrieve(order.stripe_session_id)
     except stripe.StripeError:
-        return
-    mark_paid(db, order, session)
+        return False
+    return mark_paid(db, order, session)

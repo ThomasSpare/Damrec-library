@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -91,6 +91,10 @@ class OrderOut(ApiModel):
     terms_version: str
     paid_at: datetime | None
     items: list[OrderItemOut]
+
+
+class ResendLinksIn(ApiModel):
+    email: EmailStr
 
 
 class LicenceOut(ApiModel):

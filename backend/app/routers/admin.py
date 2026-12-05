@@ -1,5 +1,6 @@
 """Admin API: upload and delete tracks. Every route requires the X-Admin-Token header."""
 import random
+import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
@@ -12,8 +13,9 @@ from ..db import get_db
 from ..models import Mood, Order, OrderItem, Stem, Track, TrackVersion
 from ..schemas import TrackOut
 from ..storage import (
-    AUDIO_TYPES, IMAGE_TYPES, PRIVATE_DIR, PUBLIC_DIR,
-    audio_duration, delete_track_files, make_preview, public_url, save_upload, slugify,
+    AUDIO_TYPES, IMAGE_TYPES,
+    audio_duration, build_zip, delete_track_files, make_preview, public_url, save_upload, slugify, storage,
+    zip_key,
 )
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -48,33 +50,57 @@ def create_track(
     db: Session = Depends(get_db),
 ):
     slug = _unique_slug(db, slugify(title))
+    title = title.strip()
+    folder = slugify(title)  # folder name inside the zips
     uploads = {"full": full, "v60": v60, "v30": v30, "v15": v15, "loop": loop}
     try:
-        versions = []
-        for position, (field, label) in enumerate(VERSION_FIELDS.items()):
-            upload = uploads[field]
-            if upload is None:
-                continue
-            master = save_upload(upload, PRIVATE_DIR / slug / "versions", label, AUDIO_TYPES)
-            versions.append(TrackVersion(
-                position=position, label=label, duration_sec=audio_duration(master),
-                preview_url=make_preview(master, slug, label), file_path=str(master),
-            ))
+        # Work on local temporary copies (ffmpeg, duration, zips need real files),
+        # then hand the results to storage: local disk or Hetzner.
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            versions, version_entries = [], []
+            for position, (field, label) in enumerate(VERSION_FIELDS.items()):
+                upload = uploads[field]
+                if upload is None:
+                    continue
+                master = save_upload(upload, work / "versions", label, AUDIO_TYPES)
+                master_key = f"private/{slug}/versions/{master.name}"
+                storage.put_file(master_key, master)
+                preview = make_preview(master, work / "previews", label)
+                preview_key = f"public/previews/{slug}/{preview.name}"
+                storage.put_file(preview_key, preview)
+                versions.append(TrackVersion(
+                    position=position, label=label, duration_sec=audio_duration(master),
+                    preview_url=public_url(preview_key), file_path=master_key,
+                ))
+                version_entries.append((master, f"{folder}/{title} ({label}){master.suffix}"))
 
-        stem_rows = []
-        for position, upload in enumerate(stems or []):
-            name = Path(upload.filename or f"stem-{position + 1}").stem[:60]
-            master = save_upload(upload, PRIVATE_DIR / slug / "stems", name, AUDIO_TYPES)
-            stem_rows.append(Stem(position=position, name=name, file_path=str(master)))
+            stem_rows, stem_entries = [], []
+            for position, upload in enumerate(stems or []):
+                name = Path(upload.filename or f"stem-{position + 1}").stem[:60]
+                master = save_upload(upload, work / "stems", name, AUDIO_TYPES)
+                stem_key = f"private/{slug}/stems/{master.name}"
+                storage.put_file(stem_key, master)
+                stem_rows.append(Stem(position=position, name=name, file_path=stem_key))
+                stem_entries.append((master, f"{folder}/Stems/{name}{master.suffix}"))
 
-        if cover is not None:
-            image = save_upload(cover, PUBLIC_DIR / "covers", slug, IMAGE_TYPES)
-            cover_css = f"center / cover no-repeat url('{public_url(image)}')"
-        else:
-            cover_css = _random_gradient()
+            # Prebuild the "Everything" zips, so buyers don't wait for one to be assembled.
+            storage.put_file(zip_key(slug, False), build_zip(work / "versions.zip", version_entries))
+            if stem_entries:
+                storage.put_file(
+                    zip_key(slug, True), build_zip(work / "versions-stems.zip", version_entries + stem_entries)
+                )
+
+            if cover is not None:
+                image = save_upload(cover, work / "cover", slug, IMAGE_TYPES)
+                cover_key = f"public/covers/{image.name}"
+                storage.put_file(cover_key, image)
+                cover_css = f"center / cover no-repeat url('{public_url(cover_key)}')"
+            else:
+                cover_css = _random_gradient()
 
         track = Track(
-            slug=slug, title=title.strip(), bpm=bpm, key=key.strip(), description=description.strip(),
+            slug=slug, title=title, bpm=bpm, key=key.strip(), description=description.strip(),
             cover=cover_css, price_sek=price_sek, stems_price_sek=stems_price_sek,
             extended_price_sek=(
                 extended_price_sek if extended_price_sek is not None else price_sek * EXTENDED_PRICE_MULTIPLIER

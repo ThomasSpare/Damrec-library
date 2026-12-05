@@ -1,6 +1,8 @@
 @if (order.error()) {
   <h1>Order not found</h1>
-  <p class="muted">Check that you copied the whole link. <a routerLink="/">Back to the library</a></p>
+  <p class="muted">
+    Check that you copied the whole link, or <a routerLink="/orders/find">have your links emailed to you</a>.
+  </p>
 } @else if (!order.hasValue()) {
   <p class="muted">Loading your order…</p>
 } @else {
@@ -21,10 +23,10 @@
     <h1>Thank you!</h1>
     <p class="muted">
       Your files are ready.
-      <strong>Bookmark this page</strong> — it's your personal download link
+      <strong>Bookmark this page</strong>: it's your personal download link.
       @if (o.email) {
-        (receipt sent to {{ o.email }})
-      }.
+        We've also emailed it to {{ o.email }}.
+      }
     </p>
 
     @for (item of o.items; track $index) {

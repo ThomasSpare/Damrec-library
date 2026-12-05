@@ -1,25 +1,28 @@
 """Checkout, orders and downloads."""
 import os
 import secrets
+import time
+import shutil
 import tempfile
-import zipfile
 from pathlib import Path
 
 import stripe
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from .. import payments
+from .. import order_emails, payments
+from ..emails import send_email
 from ..licensing import LICENCES, TERMS_VERSION, new_licence_code, terms_text
 from ..db import get_db
 from ..models import Order, OrderItem, Stem, Track, TrackVersion
 from ..schemas import (
-    CheckoutIn, CheckoutOut, DownloadOut, LicenceOut, LicencesOut, OrderItemOut, OrderOut, TermsOut,
+    CheckoutIn, CheckoutOut, DownloadOut, LicenceOut, LicencesOut, OrderItemOut, OrderOut, ResendLinksIn,
+    TermsOut,
 )
 from ..signing import sign, verify
-from ..storage import slugify
+from ..storage import build_zip_from_storage, storage, zip_key
 
 router = APIRouter(prefix="/api", tags=["shop"])
 
@@ -74,9 +77,10 @@ def checkout(body: CheckoutIn, db: Session = Depends(get_db)):
 
 
 @router.get("/orders/{token}", response_model=OrderOut)
-def get_order(token: str, db: Session = Depends(get_db)):
+def get_order(token: str, background: BackgroundTasks, db: Session = Depends(get_db)):
     order = _load_order(db, token)
-    payments.refresh_from_stripe(db, order)
+    if payments.refresh_from_stripe(db, order):
+        _send_paid_emails(order, background)
 
     items = []
     for item in order.items:
@@ -141,27 +145,34 @@ def download(
         version = db.get(TrackVersion, file_id)
         if not version or not version.file_path or not _owns(order, version.track_id):
             raise HTTPException(404, "File not found.")
-        return _file(version.file_path, f"{version.track.title} ({version.label})")
+        name = f"{version.track.title} ({version.label}){Path(version.file_path).suffix}"
+        return storage.download_response(version.file_path, name)
 
     if kind == "stem":
         stem = db.get(Stem, file_id)
         if not stem or not stem.file_path or not _owns(order, stem.track_id, stems=True):
             raise HTTPException(404, "File not found.")
-        return _file(stem.file_path, f"{stem.track.title} - {stem.name}")
+        name = f"{stem.track.title} - {stem.name}{Path(stem.file_path).suffix}"
+        return storage.download_response(stem.file_path, name)
 
     if kind == "zip":
         item = next((i for i in order.items if i.id == file_id), None)
         if not item or not item.track:
             raise HTTPException(404, "File not found.")
-        path = _build_zip(item)
-        background.add_task(path.unlink, missing_ok=True)  # delete the temp zip after sending
-        return FileResponse(path, filename=f"{item.title}.zip", media_type="application/zip")
+        key = zip_key(item.track.slug, item.include_stems and bool(item.track.stems))
+        if storage.exists(key):
+            return storage.download_response(key, f"{item.title}.zip")
+        # Tracks uploaded before zips were prebuilt: assemble one now.
+        work = Path(tempfile.mkdtemp())
+        background.add_task(shutil.rmtree, work, ignore_errors=True)  # clean up after sending
+        zip_path = build_zip_from_storage(item.track, item.include_stems, work)
+        return FileResponse(zip_path, filename=f"{item.title}.zip", media_type="application/zip")
 
     raise HTTPException(404, "File not found.")
 
 
 @router.post("/stripe/webhook", include_in_schema=False)
-async def stripe_webhook(request: Request, db: Session = Depends(get_db)):
+async def stripe_webhook(request: Request, background: BackgroundTasks, db: Session = Depends(get_db)):
     """Stripe calls this when a payment completes. The signature proves it really is Stripe."""
     secret = os.getenv("STRIPE_WEBHOOK_SECRET")
     if not secret:
@@ -176,12 +187,44 @@ async def stripe_webhook(request: Request, db: Session = Depends(get_db)):
     if event.type in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
         session = event.data.object
         order = db.scalar(select(Order).where(Order.stripe_session_id == session.id))
-        if order:
-            payments.mark_paid(db, order, session)
+        if order and payments.mark_paid(db, order, session):
+            _send_paid_emails(order, background)
     return {"received": True}
 
 
+@router.post("/orders/resend-links", status_code=202)
+def resend_links(body: ResendLinksIn, background: BackgroundTasks, db: Session = Depends(get_db)):
+    """'Lost your download link?' Always answers the same, so it can't reveal who has bought."""
+    email = body.email.strip().lower()
+    now = time.monotonic()
+    last = _last_resend.get(email)
+    if last is None or now - last > RESEND_COOLDOWN_SEC:
+        orders = db.scalars(
+            select(Order)
+            .where(func.lower(Order.email) == email, Order.status == "paid")
+            .order_by(Order.paid_at.desc())
+            .options(selectinload(Order.items))
+        ).all()
+        if orders:
+            _last_resend[email] = now
+            background.add_task(send_email, order_emails.download_links(email, list(orders)))
+    return {"message": "If there are orders for that address, we've emailed the download links."}
+
+
 # --- helpers ----------------------------------------------------------------
+
+# Simple in-memory throttle: one "resend" email per address per 5 minutes (per server process).
+RESEND_COOLDOWN_SEC = 5 * 60
+_last_resend: dict[str, float] = {}
+
+
+def _send_paid_emails(order: Order, background: BackgroundTasks) -> None:
+    """Build the emails now (while the DB session is open), send them after the response."""
+    if order.email:
+        background.add_task(send_email, order_emails.order_confirmation(order))
+    if notification := order_emails.sale_notification(order):
+        background.add_task(send_email, notification)
+
 
 def _load_order(db: Session, token: str) -> Order:
     order = db.scalar(
@@ -197,27 +240,3 @@ def _load_order(db: Session, token: str) -> Order:
 
 def _owns(order: Order, track_id: int, stems: bool = False) -> bool:
     return any(i.track_id == track_id and (i.include_stems or not stems) for i in order.items)
-
-
-def _file(path: str, name: str) -> FileResponse:
-    p = Path(path)
-    if not p.is_file():
-        raise HTTPException(404, "File is missing on the server.")
-    return FileResponse(p, filename=f"{name}{p.suffix}")  # sent as an attachment
-
-
-def _build_zip(item: OrderItem) -> Path:
-    track = item.track
-    fd, tmp = tempfile.mkstemp(suffix=".zip")
-    Path(tmp).unlink()  # only needed the unique name
-    folder = slugify(track.title)
-    # ZIP_STORED: audio barely compresses, so don't waste time trying.
-    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
-        for v in track.versions:
-            if v.file_path and Path(v.file_path).is_file():
-                z.write(v.file_path, f"{folder}/{track.title} ({v.label}){Path(v.file_path).suffix}")
-        if item.include_stems:
-            for s in track.stems:
-                if s.file_path and Path(s.file_path).is_file():
-                    z.write(s.file_path, f"{folder}/Stems/{s.name}{Path(s.file_path).suffix}")
-    return Path(tmp)
