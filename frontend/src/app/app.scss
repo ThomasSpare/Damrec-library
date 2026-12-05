@@ -15,7 +15,20 @@
   span { font-weight: 300; letter-spacing: 0.05em; color: var(--muted); }
 }
 
-nav { display: flex; gap: 20px; }
+nav { display: flex; align-items: center; gap: 20px; }
+
+.cart-link { display: inline-flex; align-items: center; gap: 6px; }
+
+.badge {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
 nav a { color: var(--muted); text-decoration: none; font-size: 14px; &:hover { color: var(--text); } }
 
 main {

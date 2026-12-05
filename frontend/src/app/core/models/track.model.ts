@@ -21,8 +21,10 @@ export interface Track {
   moods: string[];
   description: string;
   cover: string; // CSS gradient for now; real artwork later
-  priceSek: number; // all versions
+  priceSek: number; // Standard licence, all versions
+  extendedPriceSek: number; // Extended licence, all versions
   stemsPriceSek: number; // stems add-on
   versions: TrackVersion[];
   stems: Stem[];
+  purchasable: boolean; // false for preview-only tracks (no master uploaded)
 }

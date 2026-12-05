@@ -1,0 +1,78 @@
+@if (order.error()) {
+  <p class="muted">Order not found.</p>
+} @else if (order.hasValue()) {
+  @let o = order.value();
+  @let i = item();
+
+  @if (o.status !== 'paid') {
+    <p class="muted">The licence certificate is available once payment is confirmed.</p>
+  } @else if (!i) {
+    <p class="muted">No licence with code {{ code() }} in this order.</p>
+  } @else {
+    <div class="actions no-print">
+      <a [routerLink]="['/order', token()]">← Back to downloads</a>
+      <button type="button" class="btn" (click)="print()">Print / save as PDF</button>
+    </div>
+
+    <article class="certificate">
+      <header>
+        <p class="brand">DAMREC <span>library</span></p>
+        <h1>Music Licence Certificate</h1>
+      </header>
+
+      <dl class="facts">
+        <dt>Licence code</dt>
+        <dd class="code">{{ i.licenceCode }}</dd>
+        <dt>Track</dt>
+        <dd>{{ i.title }}</dd>
+        <dt>Licence</dt>
+        <dd>{{ i.licenceName }}{{ i.includeStems ? ', including stems' : '' }}</dd>
+        <dt>Licensee</dt>
+        <dd>
+          {{ o.customerName || '—' }}
+          @if (o.email) {
+            <br /><span class="muted">{{ o.email }}</span>
+          }
+        </dd>
+        <dt>Date</dt>
+        <dd>{{ o.paidAt | date: 'longDate' }}</dd>
+        <dt>Price paid</dt>
+        <dd>{{ i.priceSek }} kr</dd>
+        <dt>Terms</dt>
+        <dd>Version {{ o.termsVersion }} (below)</dd>
+      </dl>
+
+      @if (summary().length) {
+        <section>
+          <h2>This licence covers</h2>
+          <ul>
+            @for (point of summary(); track point) {
+              <li>{{ point }}</li>
+            }
+          </ul>
+        </section>
+      }
+
+      <section>
+        <h2>Suggested credit</h2>
+        <div class="credit">
+          <code>{{ credit() }}</code>
+          <button type="button" class="btn small no-print" (click)="copyCredit()">
+            {{ copied() ? 'Copied ✓' : 'Copy' }}
+          </button>
+        </div>
+        <p class="muted small">
+          Credit isn't required. If a platform ever flags your video, quote the licence code above.
+        </p>
+      </section>
+
+      @if (terms.hasValue()) {
+        <section class="terms">
+          <app-terms-text [text]="terms.value().text" />
+        </section>
+      }
+    </article>
+  }
+} @else {
+  <p class="muted">Loading…</p>
+}

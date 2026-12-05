@@ -1,5 +1,7 @@
 """Database tables (SQLAlchemy ORM)."""
-from sqlalchemy import Column, ForeignKey, String, Table
+from datetime import datetime, timezone
+
+from sqlalchemy import Column, DateTime, ForeignKey, String, Table
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -30,7 +32,8 @@ class Track(Base):
     key: Mapped[str] = mapped_column(String(20))
     description: Mapped[str] = mapped_column(default="")
     cover: Mapped[str] = mapped_column(default="")
-    price_sek: Mapped[int]
+    price_sek: Mapped[int]  # Standard licence, all versions
+    extended_price_sek: Mapped[int]  # Extended licence, all versions
     stems_price_sek: Mapped[int]
 
     moods: Mapped[list[Mood]] = relationship(secondary=track_moods, order_by=Mood.name)
@@ -40,6 +43,11 @@ class Track(Base):
     stems: Mapped[list["Stem"]] = relationship(
         back_populates="track", cascade="all, delete-orphan", order_by="Stem.position"
     )
+
+    @property
+    def purchasable(self) -> bool:
+        """Only tracks with an uploaded master can be sold (the placeholders can't)."""
+        return any(v.file_path for v in self.versions)
 
 
 class TrackVersion(Base):
@@ -66,3 +74,46 @@ class Stem(Base):
     file_path: Mapped[str | None] = mapped_column(default=None)  # private master file (never served)
 
     track: Mapped[Track] = relationship(back_populates="stems")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Order(Base):
+    """A purchase. `token` is the secret in the buyer's download link: /order/<token>."""
+
+    __tablename__ = "orders"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | paid
+    email: Mapped[str | None] = mapped_column(String(320), default=None)
+    customer_name: Mapped[str | None] = mapped_column(String(200), default=None)
+    total_sek: Mapped[int]
+    # What the buyer agreed to at checkout.
+    terms_version: Mapped[str] = mapped_column(String(20))
+    accepted_terms_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    withdrawal_waived: Mapped[bool] = mapped_column(default=False)
+    stripe_session_id: Mapped[str | None] = mapped_column(String(255), default=None, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+    items: Mapped[list["OrderItem"]] = relationship(back_populates="order", cascade="all, delete-orphan")
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"))
+    track_id: Mapped[int] = mapped_column(ForeignKey("tracks.id"))
+    include_stems: Mapped[bool] = mapped_column(default=False)
+    licence: Mapped[str] = mapped_column(String(20), default="standard")  # standard | extended
+    licence_code: Mapped[str] = mapped_column(String(20), unique=True)  # e.g. DMR-7KQ2M9XA
+    # Snapshots: what the buyer saw and paid, even if you change the track later.
+    title: Mapped[str] = mapped_column(String(200))
+    price_sek: Mapped[int]
+
+    order: Mapped[Order] = relationship(back_populates="items")
+    track: Mapped[Track] = relationship()

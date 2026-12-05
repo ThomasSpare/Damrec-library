@@ -7,8 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..auth import require_admin
+from ..licensing import EXTENDED_PRICE_MULTIPLIER
 from ..db import get_db
-from ..models import Mood, Stem, Track, TrackVersion
+from ..models import Mood, Order, OrderItem, Stem, Track, TrackVersion
 from ..schemas import TrackOut
 from ..storage import (
     AUDIO_TYPES, IMAGE_TYPES, PRIVATE_DIR, PUBLIC_DIR,
@@ -35,6 +36,7 @@ def create_track(
     moods: str = Form("", description="Comma-separated, e.g. 'Dark, Ambient'"),
     description: str = Form("", max_length=2000),
     price_sek: int = Form(alias="priceSek", ge=0),
+    extended_price_sek: int | None = Form(None, alias="extendedPriceSek", ge=0),
     stems_price_sek: int = Form(0, alias="stemsPriceSek", ge=0),
     full: UploadFile = File(),
     v60: UploadFile | None = File(None),
@@ -74,6 +76,9 @@ def create_track(
         track = Track(
             slug=slug, title=title.strip(), bpm=bpm, key=key.strip(), description=description.strip(),
             cover=cover_css, price_sek=price_sek, stems_price_sek=stems_price_sek,
+            extended_price_sek=(
+                extended_price_sek if extended_price_sek is not None else price_sek * EXTENDED_PRICE_MULTIPLIER
+            ),
             moods=_get_or_create_moods(db, moods), versions=versions, stems=stem_rows,
         )
         db.add(track)
@@ -92,6 +97,14 @@ def delete_track(track_id: int, db: Session = Depends(get_db)):
     track = db.get(Track, track_id)
     if track is None:
         raise HTTPException(404, "Track not found")
+    sold = db.scalar(
+        select(OrderItem.id).join(Order).where(OrderItem.track_id == track_id, Order.status == "paid").limit(1)
+    )
+    if sold is not None:
+        raise HTTPException(409, "This track has been sold, so buyers still need its files. It can't be deleted.")
+    # Unpaid (abandoned) orders for this track can go.
+    for item in db.scalars(select(OrderItem).where(OrderItem.track_id == track_id)):
+        db.delete(item)
     slug = track.slug
     db.delete(track)
     db.commit()

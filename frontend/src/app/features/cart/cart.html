@@ -1,0 +1,75 @@
+<h1>Cart</h1>
+
+@if (cart.count()) {
+  <ul class="items">
+    @for (item of cart.items(); track item.trackId) {
+      <li>
+        <div class="cover" [style.background]="item.cover"></div>
+        <div class="info">
+          <a [routerLink]="['/tracks', item.slug]">{{ item.title }}</a>
+          <label class="option">
+            <select aria-label="Licence" (change)="setLicence(item.trackId, $any($event.target).value)">
+              @for (l of licences(); track l.id) {
+                <option [value]="l.id" [selected]="l.id === item.licence">
+                  {{ l.name }} licence · {{ l.id === 'extended' ? item.extendedPriceSek : item.priceSek }} kr
+                </option>
+              }
+            </select>
+          </label>
+          @if (item.stemCount) {
+            <label class="option">
+              <input
+                type="checkbox"
+                [checked]="item.stems"
+                (change)="cart.setStems(item.trackId, $any($event.target).checked)"
+              />
+              Stems ({{ item.stemCount }}) +{{ item.stemsPriceSek }} kr
+            </label>
+          }
+        </div>
+        <strong class="price">{{ lineTotal(item) }} kr</strong>
+        <button type="button" class="remove" (click)="cart.remove(item.trackId)" [attr.aria-label]="'Remove ' + item.title">
+          ✕
+        </button>
+      </li>
+    }
+  </ul>
+
+  <form class="summary" [formGroup]="consent" (ngSubmit)="checkout()">
+    <div class="total">
+      <span>Total</span>
+      <strong>{{ cart.totalSek() }} kr</strong>
+    </div>
+
+    <label class="consent">
+      <input type="checkbox" formControlName="acceptTerms" />
+      <span>
+        I have read and accept the
+        <a routerLink="/licence" target="_blank">licence terms</a>.
+      </span>
+    </label>
+    <label class="consent">
+      <input type="checkbox" formControlName="waiveWithdrawal" />
+      <span>
+        I want the files delivered immediately, and understand that I therefore lose my 14-day
+        right of withdrawal once the download is available.
+      </span>
+    </label>
+    @if (consent.touched && consent.invalid) {
+      <p class="error">Please tick both boxes to continue.</p>
+    }
+
+    @if (error()) {
+      <p class="error">{{ error() }}</p>
+    }
+    <button type="submit" class="cta" [disabled]="redirecting()">
+      {{ redirecting() ? 'Going to payment…' : 'Checkout' }}
+    </button>
+    <p class="muted small">
+      You'll enter your email and payment details on Stripe's secure page. Afterwards you get a
+      download page and a licence certificate for each track.
+    </p>
+  </form>
+} @else {
+  <p class="muted">Your cart is empty. <a routerLink="/">Browse the library</a></p>
+}

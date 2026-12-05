@@ -2,3 +2,4 @@ fastapi[standard]==0.165.1
 sqlalchemy==2.1.9
 psycopg[binary]==3.3.9
 mutagen==1.48.1
+stripe==17.1.0

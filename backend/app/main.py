@@ -6,16 +6,16 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 
-from .db import Base, SessionLocal, engine
-from .routers import admin, tracks
+from .db import SessionLocal
+from .migrate import run_migrations
+from .routers import admin, shop, tracks
 from .seed import seed
 from .storage import PUBLIC_DIR
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Good enough for now; switch to Alembic migrations before real data goes in.
-    Base.metadata.create_all(engine)
+    run_migrations()  # creates/updates tables to match the models
     with SessionLocal() as db:
         seed(db)
     yield
@@ -31,6 +31,7 @@ if origins:
 
 app.include_router(tracks.router)
 app.include_router(admin.router)
+app.include_router(shop.router)
 
 # Only the public folder (previews, covers) is served. Masters in media/private never are.
 PUBLIC_DIR.mkdir(parents=True, exist_ok=True)

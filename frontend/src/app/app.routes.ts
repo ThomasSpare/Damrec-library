@@ -14,6 +14,27 @@ export const routes: Routes = [
       import('./features/track-detail/track-detail').then((m) => m.TrackDetail),
   },
   {
+    path: 'cart',
+    title: 'Cart · DAMREC',
+    loadComponent: () => import('./features/cart/cart').then((m) => m.Cart),
+  },
+  {
+    path: 'licence',
+    title: 'Licensing · DAMREC',
+    loadComponent: () => import('./features/licence/licence-page').then((m) => m.LicencePage),
+  },
+  {
+    path: 'order/:token/licence/:code',
+    title: 'Licence certificate · DAMREC',
+    loadComponent: () =>
+      import('./features/order/certificate/certificate').then((m) => m.Certificate),
+  },
+  {
+    path: 'order/:token',
+    title: 'Your order · DAMREC',
+    loadComponent: () => import('./features/order/order').then((m) => m.OrderPage),
+  },
+  {
     // Everything under /admin is in its own lazy-loaded bundle: visitors never download it.
     path: 'admin',
     loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),

@@ -19,3 +19,43 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: subpixel-antialiased;
 }
+
+/*
+ * Dark "glass" panel behind a whole page, so text stays readable over the animated
+ * background. Page components opt in with  host: { class: 'page-panel' }.
+ */
+.page-panel {
+  display: block;
+  margin: 32px 0;
+  padding: clamp(20px, 4vw, 40px);
+  background: rgba(8, 9, 11, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+}
+
+@media print {
+  .page-panel {
+    margin: 0;
+    padding: 0;
+    background: none;
+    backdrop-filter: none;
+    border: none;
+    box-shadow: none;
+  }
+
+  app-liquid-background,
+  app-player-bar,
+  .topbar { display: none !important; }
+
+  :root {
+    --bg: #fff;
+    --surface: #fff;
+    --text: #000;
+    --muted: #555;
+    --border: #ccc;
+  }
+  body { background: #fff; color: #000; }
+}

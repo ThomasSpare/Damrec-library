@@ -32,6 +32,8 @@ const KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'].f
  */
 @Component({
   selector: 'app-track-upload',
+  // Adds a class to this component's own element (<app-…>), like a className on the root.
+  host: { class: 'page-panel' },
   imports: [ReactiveFormsModule, RouterLink, FileSizePipe],
   templateUrl: './track-upload.html',
   styleUrls: ['../admin.scss', './track-upload.scss'],
@@ -54,6 +56,7 @@ export class TrackUpload {
     moods: [''],
     description: ['', Validators.maxLength(2000)],
     priceSek: [490, [Validators.required, Validators.min(0)]],
+    extendedPriceSek: [1470, [Validators.required, Validators.min(0)]],
     stemsPriceSek: [290, [Validators.required, Validators.min(0)]],
     // A nested group. Files aren't supported by <input> + formControlName out of the box,
     // so these controls are set by hand in onFiles().
@@ -108,6 +111,7 @@ export class TrackUpload {
     data.append('moods', value.moods);
     data.append('description', value.description);
     data.append('priceSek', String(value.priceSek));
+    data.append('extendedPriceSek', String(value.extendedPriceSek));
     data.append('stemsPriceSek', String(value.stemsPriceSek));
     for (const slot of VERSION_SLOTS) {
       const file = value.files[slot.field];

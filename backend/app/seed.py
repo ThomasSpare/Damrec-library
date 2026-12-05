@@ -2,7 +2,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .db import Base, SessionLocal, engine
+from .db import SessionLocal
 from .models import Mood, Stem, Track, TrackVersion
 
 TRACKS = [
@@ -44,6 +44,7 @@ def seed(db: Session) -> None:
             slug=t["slug"], title=t["title"], bpm=t["bpm"], key=t["key"], moods=[moods[m] for m in t["moods"]],
             description=t["description"], cover=t["cover"],
             price_sek=t["price_sek"], stems_price_sek=t["stems_price_sek"],
+            extended_price_sek=t["price_sek"] * 3,
             versions=[
                 TrackVersion(position=i, label=label, duration_sec=sec,
                              preview_url=f"/previews/{t['slug']}.wav")
@@ -55,7 +56,9 @@ def seed(db: Session) -> None:
 
 
 if __name__ == "__main__":
-    Base.metadata.create_all(engine)
+    from .migrate import run_migrations
+
+    run_migrations()
     with SessionLocal() as db:
         seed(db)
     print("Seeded.")

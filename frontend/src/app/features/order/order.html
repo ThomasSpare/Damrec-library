@@ -1,0 +1,59 @@
+@if (order.error()) {
+  <h1>Order not found</h1>
+  <p class="muted">Check that you copied the whole link. <a routerLink="/">Back to the library</a></p>
+} @else if (!order.hasValue()) {
+  <p class="muted">Loading your order…</p>
+} @else {
+  @let o = order.value();
+
+  @if (o.status === 'pending') {
+    <h1>Confirming your payment…</h1>
+    @if (gaveUp()) {
+      <p class="muted">
+        This is taking longer than usual. If you completed the payment, your files will appear here
+        shortly.
+        <button type="button" class="link" (click)="checkAgain()">Check again</button>
+      </p>
+    } @else {
+      <p class="muted">This usually takes a few seconds.</p>
+    }
+  } @else {
+    <h1>Thank you!</h1>
+    <p class="muted">
+      Your files are ready.
+      <strong>Bookmark this page</strong> — it's your personal download link
+      @if (o.email) {
+        (receipt sent to {{ o.email }})
+      }.
+    </p>
+
+    @for (item of o.items; track $index) {
+      <section class="item">
+        <div class="head">
+          <div class="cover" [style.background]="item.cover"></div>
+          <div>
+            <h2>{{ item.title }}</h2>
+            <span class="muted">
+              {{ item.licenceName }} licence · {{ item.includeStems ? 'all versions + stems' : 'all versions' }}
+            </span>
+          </div>
+          <a class="certificate" [routerLink]="['licence', item.licenceCode]">
+            Licence certificate<br /><code>{{ item.licenceCode }}</code>
+          </a>
+        </div>
+
+        <div class="downloads">
+          @for (d of item.downloads; track d.url) {
+            <!-- A plain link: the browser downloads the file itself (the server sends it as an attachment) -->
+            <a class="dl" [class.zip]="d.kind === 'zip'" [href]="d.url" download>
+              <span class="kind">{{ d.kind === 'stem' ? 'Stem' : d.kind === 'zip' ? '' : 'Version' }}</span>
+              {{ d.label }}
+              <span aria-hidden="true">↓</span>
+            </a>
+          }
+        </div>
+      </section>
+    }
+    <p class="muted small">Total paid: {{ o.totalSek }} kr</p>
+  }
+}

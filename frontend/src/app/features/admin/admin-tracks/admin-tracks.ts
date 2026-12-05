@@ -9,6 +9,8 @@ import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 /** /admin — list of all tracks with delete buttons. */
 @Component({
   selector: 'app-admin-tracks',
+  // Adds a class to this component's own element (<app-…>), like a className on the root.
+  host: { class: 'page-panel' },
   imports: [RouterLink, DurationPipe],
   templateUrl: './admin-tracks.html',
   styleUrls: ['../admin.scss', './admin-tracks.scss'],

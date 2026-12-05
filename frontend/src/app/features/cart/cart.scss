@@ -1,0 +1,108 @@
+:host { max-width: 760px; }
+
+h1 { margin: 0 0 24px; font-weight: 300; font-size: 36px; }
+
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+a { color: var(--text); }
+
+.items {
+  list-style: none;
+  margin: 0;
+  padding: 8px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+
+  li {
+    display: grid;
+    grid-template-columns: 64px 1fr auto auto;
+    gap: 16px;
+    align-items: center;
+    padding: 14px 0;
+
+    & + li { border-top: 1px solid var(--border); }
+  }
+}
+
+.cover { width: 64px; height: 64px; border-radius: 6px; }
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+
+  a { font-weight: 600; font-size: 16px; text-decoration: none; &:hover { color: var(--accent); } }
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  cursor: pointer;
+  input { accent-color: var(--accent); margin: 0; }
+
+  select {
+    padding: 4px 8px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+  }
+}
+
+.consent {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+
+  input { accent-color: var(--accent); margin: 3px 0 0; flex-shrink: 0; }
+  a { color: var(--text); }
+}
+
+.price { font-variant-numeric: tabular-nums; }
+
+.remove {
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  cursor: pointer;
+  &:hover { color: var(--text); }
+}
+
+.summary {
+  margin: 24px 0 0 auto;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  font-size: 18px;
+}
+
+.cta {
+  padding: 12px;
+  border-radius: 8px;
+  border: none;
+  background: var(--accent);
+  color: var(--bg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  &:disabled { opacity: 0.5; cursor: progress; }
+}
+
+.error { margin: 0; color: #e0697a; font-size: 14px; }

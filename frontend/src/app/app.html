@@ -7,7 +7,14 @@
     @if (admin.isLoggedIn()) {
       <a routerLink="/admin">Admin</a>
     }
+    <a routerLink="/licence">Licensing</a>
     <a href="https://damrec.se">damrec.se</a>
+    <a routerLink="/cart" class="cart-link">
+      Cart
+      @if (cart.count()) {
+        <span class="badge">{{ cart.count() }}</span>
+      }
+    </a>
   </nav>
 </header>
 

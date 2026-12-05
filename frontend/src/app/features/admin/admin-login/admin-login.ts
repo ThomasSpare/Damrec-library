@@ -5,6 +5,8 @@ import { AdminAuth } from '../../../core/admin/admin-auth';
 
 @Component({
   selector: 'app-admin-login',
+  // Adds a class to this component's own element (<app-…>), like a className on the root.
+  host: { class: 'page-panel' },
   imports: [ReactiveFormsModule],
   template: `
     <h1>Admin</h1>

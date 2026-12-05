@@ -45,16 +45,58 @@
     </section>
 
     <aside class="buy">
-      <div class="price-row">
-        <span>All versions</span>
-        <strong>{{ t.priceSek }} kr</strong>
+      <fieldset class="licences" [disabled]="!t.purchasable">
+        <legend>Licence · all {{ t.versions.length }} versions</legend>
+        @for (l of licences(); track l.id) {
+          <label class="licence" [class.selected]="licence() === l.id">
+            <input
+              type="radio"
+              name="licence"
+              [value]="l.id"
+              [checked]="licence() === l.id"
+              (change)="setLicence(t.id, l.id)"
+            />
+            <span class="licence-head">
+              <strong>{{ l.name }}</strong>
+              <span>{{ l.id === 'extended' ? t.extendedPriceSek : t.priceSek }} kr</span>
+            </span>
+            <ul>
+              @for (point of l.summary; track point) {
+                <li>{{ point }}</li>
+              }
+            </ul>
+          </label>
+        }
+        <a class="terms-link" routerLink="/licence" target="_blank">Full licence terms ↗</a>
+      </fieldset>
+      @if (t.stems.length) {
+        <label class="price-row option">
+          <span>
+            <input
+              type="checkbox"
+              [checked]="withStems()"
+              [disabled]="!t.purchasable"
+              (change)="setStems(t.id, $any($event.target).checked)"
+            />
+            Add stems ({{ t.stems.length }})
+          </span>
+          <strong>+{{ t.stemsPriceSek }} kr</strong>
+        </label>
+      }
+      <div class="price-row total">
+        <span>Total</span>
+        <strong>{{ (licence() === 'extended' ? t.extendedPriceSek : t.priceSek) + (withStems() ? t.stemsPriceSek : 0) }} kr</strong>
       </div>
-      <div class="price-row">
-        <span>+ Stems ({{ t.stems.length }})</span>
-        <strong>{{ t.stemsPriceSek }} kr</strong>
-      </div>
-      <!-- Cart comes in Phase 5 -->
-      <button type="button" class="cta" disabled>Add to cart (soon)</button>
+
+      @if (!t.purchasable) {
+        <button type="button" class="cta" disabled>Preview only</button>
+        <p class="hint">This track isn't for sale yet.</p>
+      } @else if (inCart()) {
+        <a class="cta" routerLink="/cart">In cart · Go to checkout</a>
+        <button type="button" class="link" (click)="cart.remove(t.id)">Remove from cart</button>
+      } @else {
+        <button type="button" class="cta" (click)="cart.add(t, licence(), withStems())">Add to cart</button>
+      }
     </aside>
   </div>
 }
