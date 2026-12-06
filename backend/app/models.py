@@ -1,5 +1,5 @@
 """Database tables (SQLAlchemy ORM)."""
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import Column, DateTime, ForeignKey, String, Table
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -117,3 +117,59 @@ class OrderItem(Base):
 
     order: Mapped[Order] = relationship(back_populates="items")
     track: Mapped[Track] = relationship()
+
+
+class AnalyticsEvent(Base):
+    """A page view or a preview play, recorded without cookies and without storing IP addresses.
+
+    `visitor` is a hash of (daily random salt + IP + browser), so the same person counts once
+    per day, but can't be followed across days or identified (the salt is deleted the next day).
+    """
+
+    __tablename__ = "analytics_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    kind: Mapped[str] = mapped_column(String(20), default="pageview")  # pageview | play | complete
+    visitor: Mapped[str] = mapped_column(String(32), index=True)
+    path: Mapped[str] = mapped_column(String(300))
+    entry: Mapped[bool] = mapped_column(default=False)  # first page of a visit (a new browser tab session)
+    # Plays: which track and version.
+    track: Mapped[str | None] = mapped_column(String(120), default=None)  # slug
+    track_title: Mapped[str | None] = mapped_column(String(200), default=None)
+    version: Mapped[str | None] = mapped_column(String(20), default=None)
+    # Where the visit came from (only set on entry pages).
+    source: Mapped[str | None] = mapped_column(String(100), default=None)  # "Google", "Instagram", "damrec.se"…
+    referrer: Mapped[str | None] = mapped_column(String(500), default=None)  # host + path, no query string
+    utm_source: Mapped[str | None] = mapped_column(String(100), default=None)
+    utm_medium: Mapped[str | None] = mapped_column(String(100), default=None)
+    utm_campaign: Mapped[str | None] = mapped_column(String(100), default=None)
+    # Where the visitor is (looked up from the IP address, which is then thrown away).
+    country: Mapped[str | None] = mapped_column(String(2), default=None)  # ISO code: "SE"
+    region: Mapped[str | None] = mapped_column(String(100), default=None)
+    city: Mapped[str | None] = mapped_column(String(100), default=None)
+    # What they use.
+    browser: Mapped[str | None] = mapped_column(String(40), default=None)
+    os: Mapped[str | None] = mapped_column(String(40), default=None)
+    device: Mapped[str | None] = mapped_column(String(20), default=None)  # desktop | mobile | tablet
+    language: Mapped[str | None] = mapped_column(String(20), default=None)
+    screen_width: Mapped[int | None] = mapped_column(default=None)
+
+
+class AnalyticsSalt(Base):
+    """One random salt per day for the visitor hash; old ones are deleted."""
+
+    __tablename__ = "analytics_salts"
+
+    day: Mapped[date] = mapped_column(primary_key=True)
+    salt: Mapped[str] = mapped_column(String(64))
+
+
+class IgnoredIp(Base):
+    """Visits from these addresses aren't recorded (your own)."""
+
+    __tablename__ = "analytics_ignored_ips"
+
+    ip: Mapped[str] = mapped_column(String(64), primary_key=True)
+    label: Mapped[str] = mapped_column(String(100), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

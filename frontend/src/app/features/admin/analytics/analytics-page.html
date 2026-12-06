@@ -1,0 +1,172 @@
+<div class="head">
+  <h1>Analytics</h1>
+  <nav class="actions">
+    <a class="btn" routerLink="/admin">Tracks</a>
+    <button class="btn" type="button" (click)="stats.reload()" [disabled]="stats.isLoading()">
+      {{ stats.isLoading() ? 'Loading…' : 'Refresh' }}
+    </button>
+  </nav>
+</div>
+
+<div class="ranges" role="group" aria-label="Time range">
+  @for (r of ranges; track r.days) {
+    <button type="button" [class.active]="days() === r.days" (click)="days.set(r.days)">{{ r.label }}</button>
+  }
+</div>
+
+@if (stats.error()) {
+  <p class="error">Could not load analytics.</p>
+}
+
+@if (stats.hasValue()) {
+  @let s = stats.value();
+
+  <div class="kpis">
+    <div><strong>{{ s.totals.visitors | number }}</strong><span>Visitors</span></div>
+    <div><strong>{{ s.totals.visits | number }}</strong><span>Visits</span></div>
+    <div><strong>{{ s.totals.pageviews | number }}</strong><span>Page views</span></div>
+    <div><strong>{{ s.totals.plays | number }}</strong><span>Plays</span></div>
+    <div><strong>{{ s.totals.listeners | number }}</strong><span>Listeners</span></div>
+    <div><strong>{{ s.totals.completes | number }}</strong><span>Played to the end</span></div>
+  </div>
+
+  <section class="chart-panel">
+    <div class="legend">
+      <span><i class="v"></i> Visitors</span>
+      <span><i class="p"></i> Plays</span>
+    </div>
+    <div class="chart" [class.dense]="chart().length > 60">
+      @for (d of chart(); track d.date) {
+        <div class="day" [title]="(d.date | date: 'EEE d MMM') + ': ' + d.visitors + ' visitors, ' + d.pageviews + ' page views, ' + d.plays + ' plays'">
+          <span class="v" [style.height.%]="d.vh"></span>
+          <span class="p" [style.height.%]="d.ph"></span>
+        </div>
+      }
+    </div>
+    @if (chart().length > 1) {
+      <div class="axis">
+        <span>{{ chart()[0].date | date: 'd MMM' }}</span>
+        <span>{{ chart()[chart().length - 1].date | date: 'd MMM' }}</span>
+      </div>
+    }
+  </section>
+
+  <h2>Where they come from</h2>
+  <div class="grid">
+    <app-stat-list title="Sources" unit="visits" [rows]="sources()" />
+    <app-stat-list title="Referring pages" unit="visits" [rows]="referrers()" />
+    <app-stat-list title="Campaigns (utm)" unit="visits" [rows]="campaigns()" />
+    <app-stat-list title="Landing pages" unit="visits" [rows]="entryPages()" />
+  </div>
+
+  <h2>Where they are</h2>
+  @if (!s.geoip) {
+    <p class="hint">No GeoIP database on the server, so locations are unknown. See backend/scripts/fetch_geoip.py.</p>
+  }
+  <div class="grid">
+    <app-stat-list title="Countries" unit="visitors" [rows]="countries()" />
+    <app-stat-list title="Cities" unit="visitors" [rows]="cities()" />
+    <app-stat-list title="Regions" unit="visitors" [rows]="regions()" />
+    <app-stat-list title="Languages" unit="visitors" [rows]="languages()" />
+  </div>
+
+  <h2>What they listen to</h2>
+  <div class="grid">
+    <app-stat-list class="wide" title="Tracks" unit="plays" [rows]="tracks()" />
+    <app-stat-list title="Versions" unit="plays" [rows]="versions()" />
+    <app-stat-list title="Pages" unit="views" [rows]="pages()" />
+  </div>
+
+  <h2>Devices</h2>
+  <div class="grid three">
+    <app-stat-list title="Device" unit="visitors" [rows]="devices()" />
+    <app-stat-list title="Browser" unit="visitors" [rows]="browsers()" />
+    <app-stat-list title="Operating system" unit="visitors" [rows]="oses()" />
+  </div>
+
+  <h2>Latest activity</h2>
+  <div class="panel recent">
+    <table>
+      <thead>
+        <tr><th>When</th><th>What</th><th>From</th><th>Where</th><th>Device</th><th>Visitor</th></tr>
+      </thead>
+      <tbody>
+        @for (e of s.recent; track $index) {
+          <tr [class.entry]="e.entry">
+            <td class="nowrap">{{ e.at | date: 'd MMM HH:mm' }}</td>
+            <td>
+              @switch (e.kind) {
+                @case ('play') { <span class="tag play">▶ Play</span> {{ e.trackTitle }} <small>({{ e.version }})</small> }
+                @case ('complete') { <span class="tag done">✓ To the end</span> {{ e.trackTitle }} <small>({{ e.version }})</small> }
+                @default { {{ e.path }} }
+              }
+            </td>
+            <td>
+              @if (e.entry) {
+                {{ e.source }}
+                @if (e.referrer) {
+                  <small class="block">{{ e.referrer }}</small>
+                }
+              }
+            </td>
+            <td>{{ e.country ? countryName(e.country) : '' }} @if (e.city) {<small>{{ e.city }}</small>}</td>
+            <td><small>{{ e.browser }} · {{ e.os }} · {{ e.device }}</small></td>
+            <td><code>{{ e.visitor }}</code></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="hint">Nothing yet.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="hint small">
+    No cookies, and IP addresses are never stored. A visitor is counted once per day (an anonymous id
+    that changes daily), so over longer ranges a returning visitor counts once for each day they visit.
+    A visit starts when someone opens the site in a new tab.
+  </p>
+}
+
+<h2>Your own visits</h2>
+<div class="panel me">
+  <div class="row">
+    <div>
+      <strong>This browser</strong>
+      <p class="hint">
+        {{ browserIgnored() ? 'Not counted. Logging in to admin turns this on automatically.' : 'Counted, like any visitor.' }}
+      </p>
+    </div>
+    <button class="btn" type="button" (click)="toggleBrowser()">
+      {{ browserIgnored() ? 'Count this browser' : 'Stop counting this browser' }}
+    </button>
+  </div>
+
+  @if (ignored.hasValue()) {
+    @let ig = ignored.value();
+    <div class="row">
+      <div>
+        <strong>Your current IP: <code>{{ ig.current }}</code></strong>
+        <p class="hint">
+          {{ ig.currentIgnored ? 'Excluded: visits from here are not recorded, from any device.' : 'Not excluded.' }}
+          Phones on mobile data change IP all the time; the browser setting above covers those.
+        </p>
+      </div>
+      @if (!ig.currentIgnored) {
+        <button class="btn primary" type="button" [disabled]="ipBusy()" (click)="ignoreCurrentIp()">Exclude my current IP</button>
+      }
+    </div>
+    @if (ig.ips.length) {
+      <ul class="ips">
+        @for (ip of ig.ips; track ip.ip) {
+          <li>
+            <code>{{ ip.ip }}</code>
+            <span>{{ ip.label }}</span>
+            <small class="hint">since {{ ip.createdAt | date: 'd MMM y' }}</small>
+            <button class="btn danger" type="button" [disabled]="ipBusy()" (click)="removeIp(ip.ip)">Remove</button>
+          </li>
+        }
+      </ul>
+    }
+  }
+</div>
+
+<p class="credit"><a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a></p>

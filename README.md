@@ -50,6 +50,17 @@ The repo root `Dockerfile` builds Angular and runs FastAPI (with ffmpeg); FastAP
 5. Settings → Networking → **Custom domain** `library.damrec.se`, then add the CNAME record Railway shows at your DNS provider.
 6. Stripe → Developers → Webhooks → add `https://library.damrec.se/api/stripe/webhook` (event `checkout.session.completed`) and put its `whsec_…` in `STRIPE_WEBHOOK_SECRET`.
 
+## Analytics
+`/admin/analytics`: where visitors come from (sources, referring pages, `utm_*` campaigns), where they are
+(country, region, city), devices and languages, and which tracks and versions get played (and played to the end).
+
+- No cookies and no stored IP addresses: the location is looked up locally, then the IP is dropped. A visitor
+  is an anonymous id that changes every day. Still mention it in the privacy policy.
+- Locations come from DB-IP City Lite (CC BY 4.0), downloaded at Docker build time. Locally:
+  `cd backend && .venv/bin/python scripts/fetch_geoip.py`.
+- Tag your own links to see campaigns, e.g. `https://library.damrec.se/?utm_source=instagram&utm_campaign=launch`.
+- Your own visits: logging in to admin stops your browser being counted, and the analytics page can exclude your current IP.
+
 ## Database migrations
 The schema is managed with Alembic and migrations run automatically when the backend starts.
 After changing a model in `backend/app/models.py`:
@@ -94,6 +105,9 @@ To test them too: `brew install stripe/stripe-cli/stripe`, `stripe login`, then
 | `EMAIL_FROM` | Sender, default `DAMREC Library <library@damrec.se>` (domain must be authenticated in SendGrid) |
 | `EMAIL_REPLY_TO` | Optional: where buyers' replies go |
 | `SALE_NOTIFY_EMAIL` | Optional: you get an email for every sale |
+| `ANALYTICS_TZ` | Optional: time zone for the analytics chart's days (default `Europe/Stockholm`) |
+| `ANALYTICS_RETENTION_DAYS` | Optional: analytics events older than this are deleted (default 400) |
+| `GEOIP_DB` | Optional: path to the GeoIP `.mmdb` file (the Docker image downloads it) |
 | `DATABASE_URL` | Postgres in production (SQLite locally if unset) |
 
 ## Progress
@@ -106,7 +120,8 @@ To test them too: `brew install stripe/stripe-cli/stripe`, `stripe login`, then
 - [x] Licensing: Standard/Extended tiers, consent at checkout, licence certificates
 - [x] Emails: order confirmation, "lost your link" page, sale notifications (SendGrid)
 - [x] Object storage (Hetzner, Helsinki) + Docker/Railway setup
-- [ ] First deploy to Railway (EU)
+- [x] First deploy to Railway (EU)
+- [x] Analytics: sources, locations, devices, plays per track
 - [ ] Admin: edit tracks, list sales
 - [ ] Phase 6: SSR, SEO, polish
 

@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { IGNORE_KEY } from '../services/analytics.service';
 
 const STORAGE_KEY = 'damrec-admin-token';
 
@@ -25,6 +26,7 @@ export class AdminAuth {
       return (err as { status?: number }).status === 503 ? 'disabled' : 'invalid';
     }
     sessionStorage.setItem(STORAGE_KEY, token);
+    localStorage.setItem(IGNORE_KEY, '1'); // your own browser never shows up in analytics
     this._token.set(token);
     return 'ok';
   }

@@ -1,5 +1,6 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Track, TrackVersion } from '../models/track.model';
+import { AnalyticsService } from './analytics.service';
 
 
 /**
@@ -12,6 +13,7 @@ import { Track, TrackVersion } from '../models/track.model';
 @Injectable({ providedIn: 'root' })
 export class PlayerService {
   private readonly audio = new Audio();
+  private readonly analytics = inject(AnalyticsService);
 
   // --- state (signals ≈ useState, but fine-grained and usable anywhere) ---
   readonly track = signal<Track | null>(null);
@@ -37,7 +39,11 @@ export class PlayerService {
     this.audio.addEventListener('loadedmetadata', () => this.duration.set(this.audio.duration));
     this.audio.addEventListener('play', () => this.isPlaying.set(true));
     this.audio.addEventListener('pause', () => this.isPlaying.set(false));
-    this.audio.addEventListener('ended', () => this.isPlaying.set(false));
+    this.audio.addEventListener('ended', () => {
+      this.isPlaying.set(false);
+      const track = this.track(), version = this.version();
+      if (track && version) this.analytics.complete(track, version); // listened to the end
+    });
     this.audio.addEventListener('volumechange', () => this._volume.set(this.audio.volume));
   }
 
@@ -65,6 +71,7 @@ setVolume(volume: number): void {
     this.currentTime.set(0);
     this.audio.src = version.previewUrl;
     void this.audio.play();
+    this.analytics.play(track, version); // counted when a version starts, not on pause/resume
   }
 
   toggle(): void {

@@ -17,6 +17,10 @@ RUN apt-get update \
 WORKDIR /app
 COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
+# GeoIP database for analytics (visitor country/city). Its own layer, so it isn't
+# re-downloaded on every code change; it refreshes when Railway rebuilds without cache.
+COPY backend/scripts/fetch_geoip.py ./scripts/
+RUN python scripts/fetch_geoip.py /app/geoip/dbip-city-lite.mmdb
 COPY backend/ ./
 COPY --from=frontend /web/dist/frontend/browser ./static
 

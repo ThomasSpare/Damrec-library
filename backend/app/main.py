@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .db import DATABASE_URL, SessionLocal
 from .migrate import run_migrations
-from .routers import admin, shop, tracks
+from .routers import admin, analytics, shop, tracks
 from .seed import seed
 from .storage import storage
 
@@ -36,6 +36,8 @@ if origins:
 app.include_router(tracks.router)
 app.include_router(admin.router)
 app.include_router(shop.router)
+app.include_router(analytics.router)
+app.include_router(analytics.admin)
 
 
 
